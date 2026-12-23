@@ -2,6 +2,8 @@
 
 A Raspberry Pi 4B flight radar using internet aircraft data from adsb.fi. The user has confirmed the compact green radar layout, editable center/range settings, fixed labels for every aircraft, desktop launcher, and stylus-operated X button work on the Hosyond 3.5-inch, 480×320 touchscreen. Labels may overlap, as requested, and stay beside their own blips without connector lines or collision avoidance.
 
+This was created as a Christmas gift for my brother - a Naval pilot.
+
 ## App screenshots
 
 Captures of the current application interface at the display's native **480×320** resolution. These were captured locally; the radar view uses simulated traffic, marked **DEMO**. Live operation uses aircraft data from adsb.fi.
