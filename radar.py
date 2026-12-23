@@ -7,6 +7,8 @@ import math
 import os
 import socket
 import stat
+import subprocess
+import sys
 import tempfile
 import time
 from concurrent.futures import ThreadPoolExecutor
@@ -79,6 +81,10 @@ def parse_args():
     parser.add_argument(
         "--preview", metavar="PNG",
         help="Save an offline preview with simulated aircraft, then exit.",
+    )
+    parser.add_argument(
+        "--install-launcher", action="store_true",
+        help="Create a Flight Radar desktop icon and application-menu entry on the Pi, then exit.",
     )
     args = parser.parse_args()
     if args.size and not (args.windowed or args.preview):
@@ -857,6 +863,22 @@ def draw_settings_button(draw):
               fill=(103, 246, 141), anchor="mm")
 
 
+def close_button_rect(width, height):
+    factor = min(width / 480.0, height / 320.0)
+    return tuple(round(value * factor) for value in (8, 6, 52, 38))
+
+
+def draw_close_button(image):
+    draw = ImageDraw.Draw(image)
+    rectangle = close_button_rect(*image.size)
+    factor = min(image.width / 480.0, image.height / 320.0)
+    draw.rectangle(rectangle, fill=(7, 28, 13), outline=(33, 130, 66),
+                   width=max(1, round(factor)))
+    draw.text(((rectangle[0] + rectangle[2]) // 2, (rectangle[1] + rectangle[3]) // 2),
+              "X", font=load_font(max(1, round(20 * factor)), bold=True, monospace=True),
+              fill=(103, 246, 141), anchor="mm")
+
+
 def settings_controls(width, height):
     factor = min(width / 480.0, height / 320.0)
     left, top = (width - 480 * factor) / 2, (height - 320 * factor) / 2
@@ -890,7 +912,7 @@ def draw_settings_form(editor, width, height):
         draw.text((round(left + x * factor), round(top + y * factor)), value,
                   font=face, fill=color, anchor="lt")
 
-    text(12, 12, "RADAR SETTINGS", font(18, True))
+    text(62, 12, "RADAR SETTINGS", font(18, True))
     text(281, 17, "DECIMAL DEGREES", small, dim)
     for index, (label, rectangle) in enumerate(zip(("LATITUDE", "LONGITUDE", "RANGE (MILES)"), controls["fields"])):
         active = editor.active == index
@@ -930,6 +952,7 @@ def draw_settings_form(editor, width, height):
                   label, font=button_font, fill=background if saving else green, anchor="mm")
     text(281, 287, "TAP A FIELD, THEN", small, dim)
     text(281, 302, "ENTER ITS VALUE", small, dim)
+    draw_close_button(image)
     return image
 
 
@@ -1047,6 +1070,7 @@ def draw_compact_radar(aircraft, api_status, cache_age_seconds, last_update_time
     panel(212, f"LAT {CENTER_LAT:.5f}", FONT_SMALL)
     panel(232, f"LON {CENTER_LON:.5f}", FONT_SMALL)
     draw_settings_button(draw)
+    draw_close_button(img)
     return img, len(targets)
 
 
@@ -1119,6 +1143,7 @@ def draw_radar(aircraft, api_status="waiting", cache_age_seconds=None, last_upda
 
     draw_sidebar(draw, plotted, len(aircraft), api_status, cache_age_seconds, last_update_time)
     draw_settings_button(draw)
+    draw_close_button(img)
 
     return img, plotted
 
@@ -1148,6 +1173,8 @@ def poll_radar_input(hdmi):
                 return 0
         position = pointer_release(event, screen.get_size(), pygame)
         if position is not None:
+            if hit_rect(position, close_button_rect(*screen.get_size())):
+                raise KeyboardInterrupt
             if hit_rect(position, settings_button_rect()):
                 return 0
             if COMPACT_LAYOUT:
@@ -1203,6 +1230,8 @@ def edit_settings(hdmi, active_field=0):
                 dirty = True
             position = pointer_release(event, size, pygame)
             if position is not None:
+                if hit_rect(position, close_button_rect(*size)):
+                    raise KeyboardInterrupt
                 if hit_rect(position, controls["cancel"]):
                     return False
                 if hit_rect(position, controls["save"]):
@@ -1277,6 +1306,64 @@ def save_preview_image(img):
     img.save(PREVIEW_FILE)
 
 
+def desktop_value(value):
+    """Escape a string value for a freedesktop .desktop file."""
+    return str(value).replace("\\", "\\\\").replace("\n", "\\n").replace("\r", "\\r").replace("\t", "\\t")
+
+
+def desktop_argument(value):
+    # Exec quoting happens after string-value unescaping; % is a field-code escape.
+    quoted = "".join("\\" + character if character in '\\"`$' else character for character in str(value))
+    return desktop_value('"' + quoted.replace("%", "%%") + '"')
+
+
+def install_desktop_launcher():
+    """Install only this user's launcher/icon; leave the app and config in place."""
+    if sys.platform != "linux":
+        raise SystemExit("Run --install-launcher on the Raspberry Pi, not on the Windows laptop.")
+    home = os.path.expanduser("~")
+    desktop = os.path.join(home, "Desktop")
+    try:
+        result = subprocess.run(["xdg-user-dir", "DESKTOP"], capture_output=True,
+                                text=True, check=True, timeout=5)
+        if os.path.isabs(result.stdout.strip()):
+            desktop = result.stdout.strip()
+    except (OSError, subprocess.SubprocessError):
+        pass
+    data_home = os.environ.get("XDG_DATA_HOME") or os.path.join(home, ".local", "share")
+    if not os.path.isabs(data_home):
+        data_home = os.path.join(home, ".local", "share")
+    applications = os.path.join(data_home, "applications")
+    icons = os.path.join(data_home, "icons")
+    for directory in (desktop, applications, icons):
+        os.makedirs(directory, exist_ok=True)
+
+    icon_path = os.path.join(icons, "flight-radar.png")
+    icon = Image.new("RGB", (128, 128), (1, 7, 3))
+    draw = ImageDraw.Draw(icon)
+    for radius in (18, 36, 54):
+        draw.ellipse((64 - radius, 64 - radius, 64 + radius, 64 + radius), outline=(33, 130, 66), width=2)
+    draw.line((10, 64, 118, 64), fill=(13, 57, 30), width=2)
+    draw.line((64, 10, 64, 118), fill=(13, 57, 30), width=2)
+    for x, y in ((64, 64), (86, 31), (37, 87)):
+        draw.ellipse((x - 3, y - 3, x + 3, y + 3), fill=(103, 246, 141))
+    icon.save(icon_path, format="PNG")
+
+    script = os.path.abspath(__file__)
+    entry = ("[Desktop Entry]\nType=Application\nName=Flight Radar\n"
+             "Comment=Live aircraft radar\n"
+             f"Exec={desktop_argument(sys.executable)} {desktop_argument(script)}\n"
+             f"Path={desktop_value(os.path.dirname(script))}\nIcon={desktop_value(icon_path)}\n"
+             "Terminal=false\nCategories=Utility;\nStartupNotify=false\n")
+    for destination in (os.path.join(applications, "flight-radar.desktop"),
+                        os.path.join(desktop, "Flight Radar.desktop")):
+        with open(destination, "w", encoding="utf-8", newline="\n") as handle:
+            handle.write(entry)
+        os.chmod(destination, 0o755)
+        print(f"Installed launcher: {destination}")
+    print("Double-click or double-tap Flight Radar on the Pi desktop to launch fullscreen.")
+
+
 # -----------------------------
 # MAIN LOOP
 # -----------------------------
@@ -1302,6 +1389,9 @@ def demo_aircraft():
 
 
 def main():
+    if ARGS.install_launcher:
+        install_desktop_launcher()
+        return
     if ARGS.preview:
         configure_layout(*(ARGS.size or (480, 320)))
         _LOCAL_IP_CACHE.update(value="unknown", time=time.time())
@@ -1322,7 +1412,7 @@ def main():
     print(f"Max API backoff: {MAX_BACKOFF_SECONDS}s")
     print(f"Aircraft cache: {CACHE_FILE}")
     print(f"Desktop DISPLAY: {os.environ.get('DISPLAY', ':0')}")
-    print("Press Ctrl+C to stop. Press Esc or q to quit the radar.")
+    print("Tap X at the top left, or press Esc or q, to quit the radar.")
 
     hdmi = init_hdmi_display()
     pygame, screen = hdmi
