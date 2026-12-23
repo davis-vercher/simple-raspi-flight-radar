@@ -1,13 +1,13 @@
 # simple-raspi-flight-radar
 
-A Raspberry Pi 4B flight radar using internet aircraft data from adsb.fi. We are adapting a working Python/Pygame radar for a compact analog-style display on a Hosyond 3.5-inch, 480×320 touchscreen. The custom display work is still pending.
+A Raspberry Pi 4B flight radar using internet aircraft data from adsb.fi. The user has confirmed the compact green radar layout, editable center/range settings, and fixed labels for every aircraft work on the Hosyond 3.5-inch, 480×320 touchscreen. Labels may overlap, as requested, and stay beside their own blips without connector lines or collision avoidance.
 
 ## Imported working baseline
 
 The application and configuration were copied from `/home/radar/Raspberry-pi-adsb-radar` on `flightpi.local` through a laptop staging folder. The source checkout was based on [jasonmarquette/Raspberry-pi-adsb-radar](https://github.com/jasonmarquette/Raspberry-pi-adsb-radar), commit `15c3d0ac906e6e59e07c6f9cfbbfbc185367c4b7`.
 
-- `radar.py`: unchanged source content from that upstream commit.
-- `config.ini`: the actual Pi configuration, including local settings.
+- `radar.py`: imported from that upstream commit, then adapted with a compact layout, offline previews, and touchscreen settings. A single background feed worker keeps input responsive while retaining the configured polling interval and error backoff.
+- `config.ini`: the configuration imported from the Pi. Saving settings on the Pi changes its local copy; the laptop copy remains the imported baseline until copied back deliberately.
 - `LICENSE`: original MIT license and Jason Marquette attribution, preserved unchanged.
 - `UPSTREAM_README.md` and `images/`: original upstream documentation and image, preserved unchanged. Its example username, paths, service setup, and timing recommendations describe the upstream author's environment, not a confirmed installation on this Pi.
 - `PROJECT_HANDOFF.md`: project decisions, hardware, access details, and remaining work.
@@ -29,10 +29,71 @@ In a directory containing this repository's `radar.py` and `config.ini`:
 python3 radar.py --windowed
 ```
 
-Use `python3 radar.py` for fullscreen mode. Press **Esc** or **q** to exit. Run only one instance while testing.
+Use `python3 radar.py` for fullscreen mode. Press **Esc** or **q** to exit the radar, or **s** to open Settings. Run only one instance while testing.
 
-The current application uses a graphical desktop through Pygame. The copied configuration includes SPI/framebuffer fields, but the current script does not read those fields or implement a dedicated SPI output mode. Physical Hosyond display and touch operation still need verification.
+`--windowed` now starts at 480×320. Use `--windowed --size 1280x720` to test a larger window.
+
+## Compact layout and offline preview
+
+Screens narrower than 800 pixels or shorter than 480 pixels use the compact layout, composed for 480×320 and centered proportionally in other small windows. Larger displays retain the original layout.
+
+- Black/green scope, range rings, compass markers, aircraft blips, and heading ticks.
+- All valid aircraft within the configured range stay plotted and receive a callsign/altitude label. Compact labels use a fixed offset above and to the right of their blips, clamped inside the scope's display area at the edges. Labels may overlap; there are no connector lines or adjustments based on nearby traffic. Blips remain visible above text. The large-screen layout also labels every aircraft.
+- A status panel shows aircraft count, range, live/cached/waiting feed state, data age, and the radar center's latitude/longitude.
+- A large **SETTINGS** button opens location and range entry. Tapping the range or coordinates opens the corresponding field directly.
+- The compact layout omits the large display's IP address, aircraft-type labels, kilometer readout, and timing footer to leave room for coordinates and Settings.
+
+To render a preview on the Pi without a graphical session or API request:
+
+```bash
+python3 radar.py --preview /tmp/radar-preview.png --size 480x320
+```
+
+Preview mode needs Pillow and clearly marks the traffic as simulated. Live operation still needs Requests and Pygame. Animated sweep/glow and trails remain future work.
+
+## Edit the center and range
+
+Open **SETTINGS**, tap a field, and enter a value using the built-in numeric keypad or a physical/VNC keyboard. The first digit replaces a selected field's value. **NEXT** advances to the next field; **CLR** clears it; **DEL** removes a digit; **+/-** changes its sign.
+
+- Latitude: decimal degrees from **-90 to 90**; negative means south.
+- Longitude: decimal degrees from **-180 to 180**; negative means west.
+- Range: **0.1 to 250 miles**, measured from the center to the outer ring.
+
+**SAVE** validates and saves these three values to the `config.ini` beside the running script, preserves other configuration options, and applies them without restarting. Invalid values or a save failure keep the form open with a message. **CANCEL** or **Esc** returns without applying edits. Keyboard shortcuts include Tab/Shift+Tab, Ctrl+A, Backspace/Delete, and Enter to advance or save the last field.
+
+Changing the center or range clears the previous targets. Cached data and in-flight responses are used only for their matching center/range. Changes do not bypass the normal polling interval or a provider retry delay. The application converts miles to the [API's nautical-mile search radius](https://github.com/adsbfi/opendata), then filters plotted targets to the exact range selected by the user.
+
+The compact version and its settings update are already working on the Pi as `radar-compact.py` and `radar-settings.py`. To copy a future application update to `radar-settings.py`, close the running radar with Esc and run this in **Windows PowerShell outside SSH**:
+
+```powershell
+scp "C:\Users\Personal\Documents\simple_flight_radar_wifi\radar.py" radar@flightpi.local:/home/radar/Raspberry-pi-adsb-radar/radar-settings.py
+```
+
+Then run this in the **Pi desktop terminal through TigerVNC**:
+
+```bash
+cd ~/Raspberry-pi-adsb-radar
+python3 radar-settings.py
+```
+
+This transfers only the application, preserving the Pi's `config.ini` and working `radar-compact.py`. Settings saved in the new version also affect that older script on its next launch because they share the same configuration file. No additional Pi packages are needed for this update.
+
+## Physical display setup
+
+The current application uses a graphical desktop through Pygame. The copied configuration includes SPI/framebuffer fields, but the current script does not read those fields or implement a dedicated SPI output mode.
+
+The Hosyond now displays the Pi desktop through the installed kernel driver on Trixie/Wayland. Its driver initially reported a 0.007 Hz refresh rate, making typing appear unresponsive. Applying `wlr-randr --output SPI-1 --custom-mode 480x320@30Hz` restored normal typing. That command is now in desktop autostart: after reboot, the user confirmed VNC typing works and the current mode remains 30 Hz. The boot configuration, SSH command, and desktop autostart instructions are recorded in `PROJECT_HANDOFF.md`. The actual physical frame rate remains limited by SPI throughput.
+
+The touchscreen's vertical coordinate was reversed. The device-specific rule in `setup/99-hosyond-touch.rules` was installed as `/etc/udev/rules.d/99-hosyond-touch.rules` on the Pi; after reboot, the user confirmed stylus mapping works correctly. Keep this rule and the display timing configuration when deploying future application updates.
 
 ## Development workflow
 
-Edit in this laptop's `simple_flight_radar_wifi` folder, commit changes, and push to this private repository. The existing Pi installation is separate; importing these files did not change the Pi's checkout, remotes, running process, or display setup. Deployment from this repository to the Pi is the next setup task.
+Edit in this laptop's `simple_flight_radar_wifi` folder, commit changes, and push to this private repository. The existing Pi installation is separate; its Git remote still points to upstream. Application updates are currently copied with SCP as described above. Keep the Pi's user-edited configuration when updating application code.
+
+For local checks in a Python environment with Pillow, Pygame, and Requests installed:
+
+```powershell
+python -m unittest discover -s tests -v
+```
+
+The tests use a dummy display and mocked network responses. They check settings persistence and validation, touch/keyboard input, cancellation, error handling, matching cached/in-flight data to the selected location, retry delays, and input responsiveness during a pending request. They do not replace a test on the physical Pi touchscreen.

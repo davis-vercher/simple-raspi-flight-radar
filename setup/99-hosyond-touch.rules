@@ -1,0 +1,4 @@
+# Reverse the ADS7846 touchscreen's vertical coordinate for our landscape setup.
+# Install on the Pi as /etc/udev/rules.d/99-hosyond-touch.rules, then reboot.
+# The user verified the stylus mapping after installing this rule and rebooting.
+ACTION=="add|change", SUBSYSTEM=="input", KERNEL=="event*", ATTRS{name}=="ADS7846 Touchscreen", ENV{LIBINPUT_CALIBRATION_MATRIX}="1 0 0 0 -1 1"
