@@ -2,9 +2,9 @@
 
 ## Read this first
 
-Continue an existing Raspberry Pi project. The Windows project folder contains only this document, but a working upstream radar application has already been downloaded and tested directly on the Pi. Do not mistake the empty Windows code folder for an untouched Pi or start the project design over.
+Continue an existing Raspberry Pi project. The Windows project folder now contains the working radar source and configuration imported from the Pi, along with this document. The upstream application was already downloaded and tested directly on the Pi; do not start the project design over.
 
-This document incorporates the project chats **“Plan a simple internet flight radar”** and **“Set up a Raspberry Pi display,”** plus the repository setup discussion. The user decided to continue on the laptop instead of moving to the desktop. Historical Pi setup is recorded below; it has not been checked again on the live Pi during this handoff.
+This document incorporates the project chats **“Plan a simple internet flight radar”** and **“Set up a Raspberry Pi display,”** plus the repository setup and Pi import discussion. The user decided to continue on the laptop instead of moving to the desktop. The user supplied terminal output and copied the Pi checkout to the laptop; Codex inspected that copy. Codex has not reconnected to or rerun the live Pi application during import.
 
 ## Goal and scope
 
@@ -20,7 +20,7 @@ This document incorporates the project chats **“Plan a simple internet flight 
 
 **Working foundation:** [jasonmarquette/Raspberry-pi-adsb-radar](https://github.com/jasonmarquette/Raspberry-pi-adsb-radar)
 
-The previous chat selected this as a close fit: a Python/Pygame radar originally built for Pi 4B, using internet aircraft data from adsb.fi. The prior review identified an MIT license; inspect the actual checkout and its license before modifying or redistributing it.
+The previous chat selected this as a close fit: a Python/Pygame radar originally built for Pi 4B, using internet aircraft data from adsb.fi. Its MIT license and Jason Marquette attribution are preserved in `LICENSE`. The upstream README is preserved as `UPSTREAM_README.md`.
 
 These commands were provided and followed by the user's report that the radar was working:
 
@@ -31,30 +31,33 @@ nano config.ini
 python3 radar.py --windowed
 ```
 
-They were run in the **Pi terminal through TigerVNC**, not in the Windows project folder. The expected checkout is `~/Raspberry-pi-adsb-radar` (likely `/home/radar/Raspberry-pi-adsb-radar`); confirm its absolute path rather than assuming it. The exact branch and commit were not recorded.
+They were run in the **Pi terminal through TigerVNC**, not in the Windows project folder. The user subsequently confirmed the absolute path as `/home/radar/Raspberry-pi-adsb-radar` and the upstream origin as `https://github.com/jasonmarquette/Raspberry-pi-adsb-radar.git`. The source checkout's HEAD was `15c3d0ac906e6e59e07c6f9cfbbfbc185367c4b7`; its local configuration was modified. `radar.py` content matches that commit; the Windows copy reports a file-mode difference because executable permissions were not preserved in transfer.
 
 Pressing **Esc** in the radar window was the documented way to exit. Windowed mode was used for VNC testing.
 
 ### Latest working configuration — preserve these values
 
-In the Pi checkout's `config.ini`, under `[radar]`, the current intended baseline is:
+The actual copied Pi `config.ini`, under `[radar]`, contains:
 
 ```ini
 [radar]
 center_lat = 30.724139
 center_lon = -87.021833
-range_mi = 10
+range_mi = 50
+refresh_seconds = 1
 api_poll_seconds = 1
 minimum_api_poll_seconds = 1
 ```
 
 - **Center:** NAS Whiting Field.
 - Original user-supplied coordinates: **30°43'26.9"N 87°01'18.6"W**.
-- **Range:** 10 miles.
-- **API refresh:** 1 second. The user said they changed the “api refresh fields” to one second; the two keys above are the fields previously discussed. Read the live file to verify its exact contents.
+- **Range:** 50 miles in the copied configuration. The earlier user report said 10 miles; preserve the actual imported value unless the user requests a change.
+- **API refresh:** 1 second in both API fields, verified in the copied file. The screen refresh field is also one second.
 - **Latest user report:** “Everything is working.”
 
-Earlier setup instructions used a 50-mile range and 60-second refresh; an intermediate working test used seven seconds. **Those settings were superseded by the user's latest 10-mile / one-second settings.**
+Earlier setup instructions used a 50-mile range and 60-second refresh; an intermediate working test used seven seconds. A later user report described 10 miles and one second, but the actual transferred configuration has **50 miles and one second**. The imported file is the source of truth for this baseline; no values were changed during import.
+
+The copied `[display]` section includes `display_type = spi`, `device = /dev/fb0`, and `write_framebuffer = true`. The current script does not read those fields and only supports its Pygame HDMI/desktop output mode. Their presence is not evidence of working SPI or touchscreen support.
 
 The prior chat identified **adsb.fi** as the internet feed. A live response and plotted aircraft were reported during VNC testing. If changing data fetching, inspect the checkout and check current provider documentation rather than relying on historical rate-limit statements. Data polling and sweep animation should be independent so the visual sweep can animate between data updates.
 
@@ -108,7 +111,8 @@ Do not reflash or reinstall the Pi as a routine next step. It already has a work
 - **Windows laptop folder:** `C:\Users\Personal\Documents\simple_flight_radar_wifi`.
 - This folder is now the local Git checkout of the user's private repository, [davis-vercher/simple-raspi-flight-radar](https://github.com/davis-vercher/simple-raspi-flight-radar).
 - Remote `origin`: `https://github.com/davis-vercher/simple-raspi-flight-radar.git`.
-- Local branch `main` tracks `origin/main`. The initial remote commit contained this context document and `README.md`; application code has not yet been imported.
+- Local branch `main` tracks `origin/main`. The working Pi source, actual configuration, original license, `.gitignore`, upstream README, and image have now been imported into this repository.
+- The transfer copy remains at `C:\Users\Personal\Documents\flight-radar-pi-import`. Its `.git` directory was not imported; this project's existing Git history and `origin` remain separate.
 - **Pi:** an upstream checkout exists and runs. Configuration was edited there. No custom radar UI implementation has been recorded yet.
 - The custom green sweep, glow, trails, compact status area, and 480×320 layout are planned work, not completed features.
 - No Pi source files, screenshots, credentials, or Git history are embedded in this document.
@@ -122,13 +126,13 @@ The user is **staying on this laptop** and using the private repository as the p
 2. Edit and review project files locally in Codex.
 3. Commit selected changes and push `main` to `origin` to store them on GitHub. Local edits are not uploaded automatically.
 4. Use `git pull --ff-only` to bring in remote updates when local work is clean.
-5. Continue connecting to the Pi through the laptop's SSH/TigerVNC setup. Inspect its working checkout before importing the application source and configuration into this repository.
+5. Continue connecting to the Pi through the laptop's SSH/TigerVNC setup. The source has been imported; deployment from this private repository to the Pi is not yet configured.
 
 This private repository will hold this project's development work. The upstream `jasonmarquette/Raspberry-pi-adsb-radar` repository remains the origin of the application already running on the Pi. Preserve its license and attribution when importing or adapting its code. The deployment workflow between the laptop and Pi has not yet been established.
 
 ## First checks on the existing Pi
 
-These are suggested read-only checks for the next session, not commands already run during this handoff. Run them **in a Pi terminal**, after connecting:
+The user already supplied `pwd`, `git remote -v`, `git rev-parse HEAD`, `git status --short`, and `ls -la` output before copying the checkout. These read-only checks remain useful before any future deployment. Run them **in a Pi terminal**, after connecting:
 
 ```bash
 cd ~/Raspberry-pi-adsb-radar
@@ -146,14 +150,13 @@ Inspect output locally and omit any secrets before sharing it. Preserve existing
 ## Next work
 
 1. Reconnect from the laptop and confirm the existing radar still runs with the latest settings.
-2. Inspect `radar.py`, `config.ini`, repository documentation, license, and existing modifications.
-3. Bring the Pi checkout/configuration into the private project repository while preserving the working Pi baseline, upstream license, and attribution. Check the actual Pi changes before importing; do not replace them with upstream defaults.
-4. Adapt the radar to the chosen analog appearance and 480×320 display. Keep the 10-mile range, one-second polling, and Whiting Field center unless the user changes them.
-5. When the Hosyond is available, verify its exact driver requirements and test display/touch/performance on the installed OS before changing the working display setup.
-6. Defer portable location selection and enclosure finalization until the core display works.
+2. Establish a deployment/update workflow from this private repository to the Pi, preserving its existing working checkout until the replacement is verified.
+3. Adapt the radar to the chosen analog appearance and 480×320 display. Keep the imported settings (50-mile range, one-second polling, Whiting Field center) unless the user requests changes; note the earlier 10-mile preference.
+4. When the Hosyond is available, verify its exact driver requirements and test display/touch/performance on the installed OS before changing the working display setup.
+5. Defer portable location selection and enclosure finalization until the core display works.
 
 The prior sessions used small, sequential setup steps with the user reporting terminal output or screenshots. Continue with clear instructions that identify whether commands run on Windows or on the Pi.
 
 ## Suggested message for a new project chat
 
-> Read PROJECT_HANDOFF.md. We are developing on this laptop in the local checkout of davis-vercher/simple-raspi-flight-radar. This project already has jasonmarquette/Raspberry-pi-adsb-radar running on my Raspberry Pi 4 via internet data, tested through TigerVNC. Preserve the current 10-mile range, one-second API polling, and NAS Whiting Field center. We have not written the custom analog radar UI yet. Inspect the existing Pi checkout before importing its code into this private repository or making application changes. The selected display is the Hosyond 3.5-inch 480×320 touchscreen; location selection is deferred.
+> Read PROJECT_HANDOFF.md and README.md. We are developing on this laptop in the local checkout of davis-vercher/simple-raspi-flight-radar. The working source and configuration from my Raspberry Pi 4 have been imported, preserving the upstream MIT license and documentation. Preserve the copied settings: 50-mile range, one-second API polling, and NAS Whiting Field center; an earlier chat said 10 miles, but the actual copied file says 50. We have not written the custom analog radar UI or set up deployment from this repository to the Pi yet. The selected display is the Hosyond 3.5-inch 480×320 touchscreen; location selection is deferred.
