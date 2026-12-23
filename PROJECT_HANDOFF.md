@@ -1,10 +1,10 @@
-# Simple internet flight radar — desktop handoff
+# Simple internet flight radar — project context
 
 ## Read this first
 
 Continue an existing Raspberry Pi project. The Windows project folder contains only this document, but a working upstream radar application has already been downloaded and tested directly on the Pi. Do not mistake the empty Windows code folder for an untouched Pi or start the project design over.
 
-This handoff incorporates the project chats **“Plan a simple internet flight radar”** and **“Set up a Raspberry Pi display,”** plus the laptop-to-desktop transfer discussion. Historical setup is recorded below; it has not been checked again on the live Pi during this handoff.
+This document incorporates the project chats **“Plan a simple internet flight radar”** and **“Set up a Raspberry Pi display,”** plus the repository setup discussion. The user decided to continue on the laptop instead of moving to the desktop. Historical Pi setup is recorded below; it has not been checked again on the live Pi during this handoff.
 
 ## Goal and scope
 
@@ -106,23 +106,25 @@ Do not reflash or reinstall the Pi as a routine next step. It already has a work
 ## Current development state
 
 - **Windows laptop folder:** `C:\Users\Personal\Documents\simple_flight_radar_wifi`.
-- That folder was empty before this handoff document. It is not a local Git repository.
+- This folder is now the local Git checkout of the user's private repository, [davis-vercher/simple-raspi-flight-radar](https://github.com/davis-vercher/simple-raspi-flight-radar).
+- Remote `origin`: `https://github.com/davis-vercher/simple-raspi-flight-radar.git`.
+- Local branch `main` tracks `origin/main`. The initial remote commit contained this context document and `README.md`; application code has not yet been imported.
 - **Pi:** an upstream checkout exists and runs. Configuration was edited there. No custom radar UI implementation has been recorded yet.
 - The custom green sweep, glow, trails, compact status area, and 480×320 layout are planned work, not completed features.
 - No Pi source files, screenshots, credentials, or Git history are embedded in this document.
-- The Pi is a separate computer. Moving this document does not transfer its checkout or grant the desktop automatic SSH/VNC access.
+- The Pi is a separate computer. Connecting this laptop folder to GitHub does not transfer the Pi checkout or change its Git remotes.
 
-## Transfer plan — email this document
+## Current workflow — laptop and private GitHub repository
 
-The user has decided to **email this one Markdown file to themselves**, then open it on the desktop and provide it to Codex. Creating a new GitHub repository just to transfer this document is no longer the plan.
+The user is **staying on this laptop** and using the private repository as the project's source repository. The previous desktop migration and email transfer plans are superseded.
 
-1. Email `PROJECT_HANDOFF.md` to yourself.
-2. Save it in a local project folder on the desktop, such as `Documents\simple_flight_radar_wifi`.
-3. Open Codex, which is already installed on the desktop, and open/add that local folder as the project. Attach or ask Codex to read this document.
-4. To operate the existing Pi, connect the desktop to the same network and use SSH and/or TigerVNC Viewer. Install those client tools on the desktop if needed; laptop installation does not install them on the desktop.
-5. Confirm connectivity and inspect the Pi's existing checkout before deciding how to edit and deploy source code from the desktop.
+1. Keep using the current Codex project folder: `C:\Users\Personal\Documents\simple_flight_radar_wifi`. Its local folder name can differ from the GitHub repository name.
+2. Edit and review project files locally in Codex.
+3. Commit selected changes and push `main` to `origin` to store them on GitHub. Local edits are not uploaded automatically.
+4. Use `git pull --ff-only` to bring in remote updates when local work is clean.
+5. Continue connecting to the Pi through the laptop's SSH/TigerVNC setup. Inspect its working checkout before importing the application source and configuration into this repository.
 
-No GitHub sign-in is required merely to transfer this document by email. A development repository can be set up later when useful.
+This private repository will hold this project's development work. The upstream `jasonmarquette/Raspberry-pi-adsb-radar` repository remains the origin of the application already running on the Pi. Preserve its license and attribution when importing or adapting its code. The deployment workflow between the laptop and Pi has not yet been established.
 
 ## First checks on the existing Pi
 
@@ -143,15 +145,15 @@ Inspect output locally and omit any secrets before sharing it. Preserve existing
 
 ## Next work
 
-1. Reconnect from the desktop and confirm the existing radar still runs with the latest settings.
+1. Reconnect from the laptop and confirm the existing radar still runs with the latest settings.
 2. Inspect `radar.py`, `config.ini`, repository documentation, license, and existing modifications.
-3. Decide how to bring the Pi checkout/configuration into the desktop editing workflow while preserving the working Pi baseline.
+3. Bring the Pi checkout/configuration into the private project repository while preserving the working Pi baseline, upstream license, and attribution. Check the actual Pi changes before importing; do not replace them with upstream defaults.
 4. Adapt the radar to the chosen analog appearance and 480×320 display. Keep the 10-mile range, one-second polling, and Whiting Field center unless the user changes them.
 5. When the Hosyond is available, verify its exact driver requirements and test display/touch/performance on the installed OS before changing the working display setup.
 6. Defer portable location selection and enclosure finalization until the core display works.
 
 The prior sessions used small, sequential setup steps with the user reporting terminal output or screenshots. Continue with clear instructions that identify whether commands run on Windows or on the Pi.
 
-## Suggested first message on the desktop
+## Suggested message for a new project chat
 
-> Read PROJECT_HANDOFF.md. This project already has jasonmarquette/Raspberry-pi-adsb-radar running on my Raspberry Pi 4 via internet data, tested through TigerVNC. Preserve the current 10-mile range, one-second API polling, and NAS Whiting Field center. We have not written the custom analog radar UI yet. Help me reconnect from this desktop and inspect the existing Pi checkout before making changes. The selected display is the Hosyond 3.5-inch 480×320 touchscreen; location selection is deferred.
+> Read PROJECT_HANDOFF.md. We are developing on this laptop in the local checkout of davis-vercher/simple-raspi-flight-radar. This project already has jasonmarquette/Raspberry-pi-adsb-radar running on my Raspberry Pi 4 via internet data, tested through TigerVNC. Preserve the current 10-mile range, one-second API polling, and NAS Whiting Field center. We have not written the custom analog radar UI yet. Inspect the existing Pi checkout before importing its code into this private repository or making application changes. The selected display is the Hosyond 3.5-inch 480×320 touchscreen; location selection is deferred.
